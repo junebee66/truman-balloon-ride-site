@@ -1,4 +1,4 @@
-export const DEFAULTS = {count:8,spacing:4,speed:.35,pause:20,accessible:20,standard:60,accessTime:120,bays:1,occupancy:90,availability:90,diameter:2.6,drop:5.06,scale:1,pauseAt:50};
+export const DEFAULTS = {count:8,spacing:4,speed:.35,pause:20,accessible:20,standard:60,accessTime:120,bays:1,occupancy:90,availability:90,diameter:2.6,drop:5.06,scale:1,pauseAt:50,totalGuests:120,initialGuests:12,arrivalRate:120,seatMode:'mixed',seatsPerBalloon:2};
 export function routeMetrics(points, scale=1) {
   const lengths=points.map((p,i)=>Math.hypot(...p.map((x,k)=>x-points[(i+1)%points.length][k]))*scale);
   return {lengths,length:lengths.reduce((a,b)=>a+b,0)};
@@ -14,7 +14,7 @@ export function calculate(p,length) {
   const constraints={Spacing:spacing,Boarding:boarding/p.bays,'Look-down stop':p.pause+spacing,'Fleet circulation':(ride+boarding)/p.count};
   const dispatch=Math.max(...Object.values(constraints));
   const bottleneck=Object.keys(constraints).filter(k=>Math.abs(constraints[k]-dispatch)<.001).join(' + ');
-  const seats=1.5*p.occupancy/100;
+  const seats=(p.seatMode==='uniform'?(p.seatsPerBalloon??2):1.5)*p.occupancy/100;
   return {length,travel,ride,boarding,spacing,constraints,dispatch,bottleneck,seats,throughput:3600/dispatch*seats*p.availability/100,maxCount:Math.floor(length/p.spacing),cycle:dispatch*p.count,activeAverage:ride/dispatch};
 }
 export function balloonState(time,index,p,m) {
@@ -28,7 +28,7 @@ export function balloonState(time,index,p,m) {
 export function pairClearance(positions,diameter) {
   let min=Infinity,pair=[];
   for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++) {
-    const gap=Math.hypot(...positions[i].point.map((v,k)=>v-positions[j].point[k]))-diameter;
+    const gap=Math.hypot(...positions[i].point.map((v,k)=>v-positions[j].point[k]))-((positions[i].diameter??diameter)+(positions[j].diameter??diameter))/2;
     if(gap<min){min=gap;pair=[positions[i].id,positions[j].id];}
   }
   return {min,pair};
