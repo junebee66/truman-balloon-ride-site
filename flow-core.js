@@ -1,5 +1,7 @@
-export const seatsFor=(index,p)=>p.seatMode==='uniform'?(p.seatsPerBalloon??2):(index%2?2:1);
-export class GuestFlow {
+import {seatsFor} from './core.js';
+export {seatsFor} from './core.js';
+import {ProtectedFlow} from './protected-flow.js';
+class BasicGuestFlow {
  constructor(p,m){this.reset(p,m)}
  reset(p,m){this.p={...p};this.m=m;this.time=0;this.events=[];this.waiting=[];this.bays=Array(p.bays).fill(null);this.balloons=Array.from({length:p.count},(_,id)=>({id,state:'idle',guests:[],bay:0,boardAt:0,departAt:0,returnAt:0}));this.guests=[];this.nextLaunch=0;this.boardings=0;this.seatCredit=.999999;this.nextBalloon=0;this.completed=0;const total=p.totalGuests??120,initial=Math.min(total,p.initialGuests??12);for(let i=0;i<total;i++){const arrival=i<initial?0:(i-initial+1)*3600/(p.arrivalRate??120);this.guests.push({id:i,state:'not-arrived',arrival,readyAt:arrival+(i<initial?0:8),balloon:null});this.event(arrival,'arrive',i)}this.advance(0)}
  event(at,type,id){const e={at,type,id};let lo=0,hi=this.events.length;while(lo<hi){let mid=(lo+hi)>>1;if(this.events[mid].at<=at)lo=mid+1;else hi=mid}this.events.splice(lo,0,e)}
@@ -9,3 +11,5 @@ export class GuestFlow {
  routeState(index){const b=this.balloons[index];if(b.state!=='riding')return {fraction:0,state:b.state};const age=this.time-b.departAt,stop=this.m.travel*this.p.pauseAt/100;if(age<stop)return {fraction:age/this.m.travel,state:'Moving'};if(age<stop+this.p.pause)return {fraction:this.p.pauseAt/100,state:'Look-down pause'};return {fraction:Math.min(.999999,(age-this.p.pause)/this.m.travel),state:'Moving'}}
 }
 
+
+export class GuestFlow {constructor(p,m,points){return points?new ProtectedFlow(p,m,points):new BasicGuestFlow(p,m);}}
