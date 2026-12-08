@@ -1,5 +1,12 @@
 import { DEFAULTS, routeMetrics, pointOnRoute } from './core.js';
-export const PROFILE = [[0,4.12],[35,9.55],[76,9.55],[100,4.12]];
+// Balloon centre height above the boarding floor along the loop (% of loop, metres).
+// The high section takes the envelope (2 m) up to 0.3 m under the ceiling track pipe
+// (model Y 19.6; boarding floor 5): 19.6 - 5 - 1.0 - 0.3 = 13.3 m.
+export const PROFILE = [[0,4.12],[35,13.3],[76,13.3],[100,4.12]];
+export const OLD_PROFILE = [[0,4.12],[35,9.55],[76,9.55],[100,4.12]];
+// Saved setups still on the earlier default height profile move to the current one; edited profiles are kept.
+const OLD_CLOOP=[[0,4.12],[14,4.12],[35,9.55],[85,9.55],[100,4.12]];
+export function upgradeProfile(cfg){const h=JSON.stringify(cfg?.heightProfile);if(h===JSON.stringify(OLD_PROFILE))cfg.heightProfile=PROFILE.map(p=>[...p]);else if(h===JSON.stringify(OLD_CLOOP))cfg.heightProfile=OLD_CLOOP.map(([f,y])=>[f,y===9.55?13.3:y]);return cfg;}
 export const SETUP_DEFAULTS = {stationIndex:3,stationFloor:5,queueX:0,queueZ:0,queueAngle:0,heightEnabled:true,heightProfile:PROFILE,collisionLayer:true,scenery:true,fog:.003};
 export function profileHeight(profile,percent) {
   const p=Math.max(0,Math.min(100,percent));
