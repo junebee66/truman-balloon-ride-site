@@ -235,3 +235,29 @@ header .brand .mark{background:transparent!important;border:1.3px solid #fff!imp
 .intro-on #landing{opacity:0;pointer-events:none;transition:none}
 #landing{transition:opacity .6s}
 .intro-on .hero-overlay,.intro-on .look-switch{opacity:0;pointer-events:none;transition:none}
+
+/* Timeline over the scene: toggled from the view bar, available in every view. */
+.stl{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);width:min(680px,50vw);height:64px;display:flex;align-items:center;gap:14px;padding:0 18px;border-radius:20px;background:rgba(30,28,42,.34);border:1px solid rgba(255,255,255,.26);backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px);color:#fff;z-index:6}
+.stl[hidden]{display:none}
+.stl button{background:transparent;border:0;color:#fff;cursor:pointer}
+.stl .lplay{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none}
+.stl .lspeed{font:300 13px 'Manrope',sans-serif;padding:4px 6px;border-radius:8px;flex:none}
+.stl .lplay:hover,.stl .lspeed:hover,.stl .stl-close:hover{background:rgba(255,255,255,.14)}
+.stl .ltrack{position:relative;flex:1;height:2px;background:rgba(255,255,255,.35);border-radius:2px}
+.stl .ltrack i{position:absolute;left:0;top:0;bottom:0;background:#fff;border-radius:2px}
+.stl .ltrack b{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+.stl .lhist{height:20px}
+.stl .ltime{font:300 13px 'Manrope',sans-serif;font-variant-numeric:tabular-nums;min-width:96px}
+.stl .ltime small{font-size:10px}
+.stl .stl-close{width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1;flex:none;opacity:.75}
+.landing-open .stl{visibility:hidden}
+.view-buttons #timeline-toggle[aria-pressed="true"]{background:rgba(255,255,255,.92)!important;color:#1d1b28!important}
+@media(max-width:760px){.stl{width:calc(100% - 16px);bottom:70px;gap:8px;padding:0 10px}.stl .ltime{min-width:70px}}
+
+/* Edit mode: two tabs. Sim variables holds the operating dashboard; Modeling holds the track editor. */
+.editor .ed-tabs{position:sticky;top:-20px;z-index:2;display:flex;gap:4px;margin:-6px -6px 14px;padding:4px;border-radius:999px;background:rgba(30,28,42,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.editor .ed-tabs button{flex:1;border:0;border-radius:999px;padding:8px 10px;font:500 11.5px 'Manrope',sans-serif;background:transparent;color:inherit;cursor:pointer}
+.editor .ed-tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);color:#1d1b28}
+.editor .ed-pane[hidden]{display:none}
+#editor .controls{position:static;inset:auto;width:auto;max-height:none;overflow:visible;padding:0;margin:0;background:none;border:0;box-shadow:none;visibility:visible;opacity:1;backdrop-filter:none;-webkit-backdrop-filter:none;display:block}
+.editor:has(#editor-sim:not([hidden])){width:340px}

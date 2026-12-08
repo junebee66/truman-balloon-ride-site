@@ -37,45 +37,65 @@
   const PLAY = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>';
   const PAUSE = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor"/></svg>';
 
+  // Two copies of the timeline: 'l' on the landing, 's' over the scene (toggled from the view bar).
+  const stageBar = $('stage-timeline');
+  const barOn = p => p === 'l' ? !landing.hidden : !!stageBar && !stageBar.hidden && landing.hidden;
   function update() {
     const ht = $('ho-thru'); if (ht) { ht.textContent = $('throughput')?.textContent?.trim() || '—'; $('ho-dur').textContent = $('duration')?.textContent?.trim() || '—'; $('ho-fleet').textContent = document.querySelector('#main-controls input[type=number]')?.value || '—'; }
-    if (landing.hidden) return;
+    for (const p of ['l', 's']) if ($(p + '-time') && barOn(p)) updateBar(p);
+  }
+  function updateBar(p) {
     const D = window.__trumanTime;
     if (D) {
       const hours = D.hours(), t = D.get(), f = Math.min(1, t / (hours * 3600)), demand = D.demand(), h = Math.min(hours - 1, Math.floor(t / 3600));
-      drawHist(D);
-      $('l-time').innerHTML = `${clockText(D.openAt() * 3600 + t)}<small>${demand.length ? Math.round(demand[h % demand.length]) + ' arriving / hr' : ''}</small>`;
-      $('l-fill').style.width = (f * 100) + '%'; $('l-knob').style.left = (f * 100) + '%';
-      $('l-hist').querySelectorAll('em').forEach((e, i) => e.classList.toggle('on', i <= h));
+      drawHist(D, p);
+      $(p + '-time').innerHTML = `${clockText(D.openAt() * 3600 + t)}<small>${demand.length ? Math.round(demand[h % demand.length]) + ' arriving / hr' : ''}</small>`;
+      $(p + '-fill').style.width = (f * 100) + '%'; $(p + '-knob').style.left = (f * 100) + '%';
+      $(p + '-hist').querySelectorAll('em').forEach((e, i) => e.classList.toggle('on', i <= h));
     }
-    const ts = $('timescale'); if (ts) $('l-speed').textContent = ts.value + '×';
-    const paused = /play/i.test($('play')?.textContent || '');
-    if ($('l-play').dataset.state !== String(paused)) { $('l-play').innerHTML = paused ? PLAY : PAUSE; $('l-play').dataset.state = String(paused); }
+    const ts = $('timescale'); if (ts) $(p + '-speed').textContent = ts.value + '×';
+    const paused = /play/i.test($('play')?.textContent || ''), btn = $(p + '-play');
+    if (btn.dataset.state !== String(paused)) { btn.innerHTML = paused ? PLAY : PAUSE; btn.dataset.state = String(paused); }
   }
   const clockText = s => { const h = Math.floor(s / 3600) % 24, m = Math.floor(s % 3600 / 60); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-  let histKey = '';
-  function drawHist(D) {
-    const demand = D.demand(), hours = D.hours(), key = demand.join() + '|' + hours + '|' + D.openAt(); if (key === histKey) return; histKey = key;
+  const histKey = {};
+  function drawHist(D, p) {
+    const demand = D.demand(), hours = D.hours(), key = demand.join() + '|' + hours + '|' + D.openAt(); if (key === histKey[p]) return; histKey[p] = key;
     const max = Math.max(1, ...demand);
-    $('l-hist').innerHTML = Array.from({ length: hours }, (_, i) => `<em style="height:${Math.max(6, (demand[i % demand.length] || 0) / max * 100)}%" title="${clockText((D.openAt() + i) * 3600)}: ${demand[i % demand.length] || 0} guests"></em>`).join('');
-    $('l-hours').innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${clockText((D.openAt() + f * hours) * 3600).replace(':00', '')}</span>`).join('');
+    $(p + '-hist').innerHTML = Array.from({ length: hours }, (_, i) => `<em style="height:${Math.max(6, (demand[i % demand.length] || 0) / max * 100)}%" title="${clockText((D.openAt() + i) * 3600)}: ${demand[i % demand.length] || 0} guests"></em>`).join('');
+    $(p + '-hours').innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${clockText((D.openAt() + f * hours) * 3600).replace(':00', '')}</span>`).join('');
   }
   // Drag along the bar to scrub through the operating day.
-  (function scrub() {
-    const track = $('l-track'); if (!track) return;
+  for (const p of ['l', 's']) (function scrub() {
+    const track = $(p + '-track'); if (!track) return;
     const seek = e => { const D = window.__trumanTime; if (!D) return; const r = track.getBoundingClientRect(); D.set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * D.hours() * 3600); update(); };
     track.addEventListener('pointerdown', e => { e.stopPropagation(); track.setPointerCapture(e.pointerId); seek(e); const move = ev => seek(ev), up = () => { track.removeEventListener('pointermove', move); track.removeEventListener('pointerup', up); }; track.addEventListener('pointermove', move); track.addEventListener('pointerup', up); });
     track.addEventListener('click', e => e.stopPropagation());
   })();
   setInterval(update, 250); update();
 
-  $('l-speed').addEventListener('click', () => {
-    const ts = $('timescale'); if (!ts) return;
-    const opts = [...ts.options].map(o => o.value), i = (opts.indexOf(ts.value) + 1) % opts.length;
-    ts.value = opts[i]; ts.dispatchEvent(new Event('change', { bubbles: true })); update();
-  });
-  // Play/pause stays on the landing.
-  $('l-play').addEventListener('click', e => { e.stopPropagation(); $('play')?.click(); update(); });
+  for (const p of ['l', 's']) {
+    $(p + '-speed')?.addEventListener('click', e => {
+      e.stopPropagation(); const ts = $('timescale'); if (!ts) return;
+      const opts = [...ts.options].map(o => o.value), i = (opts.indexOf(ts.value) + 1) % opts.length;
+      ts.value = opts[i]; ts.dispatchEvent(new Event('change', { bubbles: true })); update();
+    });
+    // Play/pause works from either timeline.
+    $(p + '-play')?.addEventListener('click', e => { e.stopPropagation(); $('play')?.click(); update(); });
+  }
+
+  // Timeline toggle in the view bar: shows the same day timeline over the scene in every view.
+  const toggle = $('timeline-toggle');
+  function showTimeline(on) {
+    if (!stageBar || !toggle) return;
+    stageBar.hidden = !on; toggle.setAttribute('aria-pressed', String(on));
+    try { localStorage.setItem('truman-timeline', on ? '1' : '0'); } catch {}
+    update();
+  }
+  toggle?.addEventListener('click', () => showTimeline(stageBar.hidden));
+  $('s-close')?.addEventListener('click', () => showTimeline(false));
+  let savedTimeline = null; try { savedTimeline = localStorage.getItem('truman-timeline'); } catch {}
+  showTimeline(savedTimeline === '1');
 
   function enter(go) {
     landing.classList.add('leaving');
