@@ -9,7 +9,7 @@ const SIDES = [
   ['top', 'Top', 'Cut down from the roof'],
 ];
 
-export function createRecordMode({T, renderer, getCamera, orbit, getModel, onChange}) {
+export function createRecordMode({T, renderer, scene, getCamera, orbit, getModel, onChange}) {
   const planes = {px: new T.Plane(new T.Vector3(-1, 0, 0), 0), nx: new T.Plane(new T.Vector3(1, 0, 0), 0), pz: new T.Plane(new T.Vector3(0, 0, -1), 0), nz: new T.Plane(new T.Vector3(0, 0, 1), 0), top: new T.Plane(new T.Vector3(0, -1, 0), 0)};
   const depth = {px: 0, nx: 0, pz: 0, nz: 0, top: 0};
   let active = false, bounds = null, timer = 0;
@@ -43,19 +43,22 @@ ${SIDES.map(([k, label, title]) => `<label class="rec-row" title="${title}"><spa
     planes.top.constant = b.max.y - depth.top;
   }
   const used = () => Object.keys(depth).filter(k => active && depth[k] > 0).map(k => planes[k]);
-  // Put the current planes on every building material (re-run because view modes swap materials).
+  // Put the current planes on every material in the scene (building, people, queue, balloons), but
+  // not the city backdrop. Re-run often: people are added as they arrive and view modes swap materials.
   function apply() {
-    const model = getModel(); if (!model) return;
-    const list = used();
+    if (!getModel()) return;
+    const list = used(), land = scene.getObjectByName('Illustrative outdoor landscape');
     renderer.localClippingEnabled = true;
-    model.traverse(o => {
+    (function walk(o) {
+      if (o === land) return;
+      for (const c of o.children) walk(c);
       if (!o.material) return;
       for (const m of [o.material].flat()) {
         const had = m.clippingPlanes?.length || 0;
         if (!list.length && !had) continue;
         if (m.clippingPlanes !== list) { m.clippingPlanes = list.length ? list : null; if (had !== list.length) m.needsUpdate = true; }
       }
-    });
+    })(scene);
     onChange?.();
   }
 
@@ -96,7 +99,7 @@ ${SIDES.map(([k, label, title]) => `<label class="rec-row" title="${title}"><spa
     if (active) { bounds = measure(); place(); sync(); }
     apply();
     clearInterval(timer);
-    if (active) timer = setInterval(() => { if (used().length) apply(); }, 1000);
+    if (active) timer = setInterval(() => { if (used().length) apply(); }, 200);
   }
 
   return {setActive, get active() { return active; }, level};
