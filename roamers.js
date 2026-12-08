@@ -38,7 +38,7 @@ export function createRoamers({T, scene, getConfig, getColliders, getStation, ge
     const levels = FLOORS.map(y => y * sc);
     build = {box, levels, sc, fixtureBox, dock, station, route, ms: meshes(), f: 0, i: 0,
       ni: Math.ceil((box.max.x - box.min.x) / STEP), nj: Math.ceil((box.max.z - box.min.z) / STEP), raw: new Map()};
-    grid = null; seed = 12345;
+    seed = 12345; // keep the old grid (people keep moving) until the new one is ready
   }
 
   function keepOut(b, x, y, z) {
@@ -201,6 +201,13 @@ export function createRoamers({T, scene, getConfig, getColliders, getStation, ge
     try { localStorage.setItem('truman-roamers', enabled ? '1' : '0'); } catch {}
   }
 
-  return {update, setEnabled, get enabled() { return enabled; }, get count() { return people.length; }, get ready() { return !!grid; }, group: root,
+  // Is there building floor within 0.45 m under (x, y, z)? Used to keep the queue pens on the slab.
+  function floorAt(x, y, z) {
+    ray.set(new T.Vector3(x, y + 1.1, z), down); ray.far = 1.6;
+    const hit = ray.intersectObjects(meshes(), false)[0];
+    return !!hit && Math.abs(hit.point.y - y) < .45;
+  }
+
+  return {update, setEnabled, floorAt, get enabled() { return enabled; }, get count() { return people.length; }, get ready() { return !!grid; }, group: root,
     debug: () => ({edges: grid?.edges.length ?? 0, watchers: people.filter(p => p.watch).length, cells: grid?.cells.length ?? 0, building: !!build, perFloor: FLOORS.map((_, f) => grid?.cells.filter(c => c.f === f).length ?? 0)})};
 }
