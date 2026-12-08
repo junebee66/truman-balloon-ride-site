@@ -17,7 +17,7 @@
       $('boot-fill').style.width = Math.round(Math.min(1, f) * 100) + '%';
       $('boot-text').textContent = !ready ? 'Loading the Truman Building…' : done ? 'Ready' : failed ? 'Realistic people unavailable — continuing' : `Loading realistic people… ${m ? m[1] + ' / ' + m[2] : ''}`;
       if (ready && (done || failed || performance.now() - t0 > 60000)) {
-        setTimeout(() => { el.classList.add('done'); dispatchEvent(new Event('truman-booted')); setTimeout(() => el.remove(), 700); }, 350);
+        setTimeout(() => { dispatchEvent(new Event('truman-booted')); requestAnimationFrame(() => el.classList.add('done')); setTimeout(() => el.remove(), 700); }, 350);
         return;
       }
       requestAnimationFrame(tick);
