@@ -78,6 +78,8 @@ function introShots(){const sf=stationFloor();
  const bal=()=>{const b=balloons[pick];b.updateMatrixWorld(true);return b};const rider=()=>bal().localToWorld(V3(0,-3.2,0));
  const clampCam=p=>{p.x=Math.min(22.3,Math.max(11.5,p.x));p.z=Math.min(8.8,Math.max(.2,p.z));p.y=Math.max(sf.y+1.2,p.y);return p};
  const list=[
+  // golden spark: the low sun flares off the west glass of the station, slow push-in
+  {d:6,kicker:'Golden hour · Calgary',title:'',cam:u=>({p:V3(-35,-14,-23.5).lerp(V3(-31.5,-11.5,-19.5),u),t:V3(-18.5,10.4,-3.4).lerp(V3(-17.6,9.6,-2.4),u)})},
   // one continuous move: low beside the sunlit tower, up the glass, in through the station floors
   {d:14,kicker:'Calgary · Truman Building',title:'A balloon ride inside the glass',cam:(()=>{const C=(...v)=>new T.CatmullRomCurve3(v,false,'centripetal');
    const P=C(V3(72,-54,66),V3(60,-34,54),V3(44,-10,38),V3(31,4,22),sf.clone().add(V3(9,6.4,10.5)),sf.clone().add(V3(5.5,7.2,8.2)));

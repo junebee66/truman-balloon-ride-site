@@ -118,6 +118,9 @@ export function createPanorama(T, sunDir, moodName = 'golden') {
   const capCol = M.ground[M.ground.length - 1][1];
   const cap = new T.Mesh(new T.SphereGeometry(699, 64, 12, 0, Math.PI * 2, Math.PI / 2 + LAT - .01, Math.PI / 2 - LAT + .01), new T.MeshBasicMaterial({ color: new T.Color(capCol).convertSRGBToLinear(), side: T.BackSide, depthWrite: false, fog: false, toneMapped: false }));
   cap.renderOrder = -1; cap.raycast = () => {}; mesh.add(cap);
+  // and the top, in the colour of the band's top row (after haze) through the same unlit pipeline, so looking up shows no seam
+  const top = new T.Mesh(new T.SphereGeometry(699, 64, 12, 0, Math.PI * 2, 0, Math.PI / 2 - LAT + .01), new T.MeshBasicMaterial({ color: (() => { const row = x.getImageData(0, 0, W, 1).data; let r = 0, g = 0, b = 0; for (let i = 0; i < row.length; i += 4) { r += row[i]; g += row[i + 1]; b += row[i + 2]; } const n = row.length / 4; return new T.Color(r / n / 255, g / n / 255, b / n / 255).convertSRGBToLinear(); })(), side: T.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+  top.renderOrder = -1; top.raycast = () => {}; mesh.add(top);
   mesh.userData.bg = M.bg; mesh.userData.mood = moodName;
   return mesh;
 }
