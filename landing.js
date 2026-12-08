@@ -60,6 +60,7 @@
   // Live ride numbers shown over every view except Edit.
   const cad = n => '$' + Math.round(n).toLocaleString('en-CA') + ' CAD';
   const setText = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
+  const flightLog = [];
   function liveStats() {
     const S = window.__trumanStats?.(); if (!S) return;
     const f = S.fmt;
@@ -68,9 +69,13 @@
     setText('ls-ride', f(S.ride) + ' experience');
     setText('ls-loadout', f(S.loadOut) + ' load-out');
     setText('ls-fleet', 'x' + S.fleet + ' balloon' + (S.fleet === 1 ? '' : 's'));
-    const inBays = Math.min(S.fleet, S.bays);
-    setText('ls-flight', 'x' + (S.fleet - inBays) + ' in flight at once');
-    setText('ls-boarding', 'x' + inBays + ' in the boarding bay' + (inBays === 1 ? '' : 's'));
+    // Running average of the live count over the last ~10 simulated minutes (not the timing formula).
+    const now = window.__trumanTime?.get() ?? 0; if (now < flightLog.at(-1)?.t) flightLog.length = 0;
+    if (!flightLog.length || now - flightLog.at(-1).t >= 5) flightLog.push({ t: now, n: S.inFlight });
+    while (flightLog.length && now - flightLog[0].t > 600) flightLog.shift();
+    const avg = flightLog.reduce((s, e) => s + e.n, 0) / Math.max(1, flightLog.length);
+    setText('ls-flight', 'x' + S.inFlight + ' in flight now (' + avg.toFixed(1) + ' recent average)');
+    setText('ls-boarding', 'x' + (S.fleet - S.inFlight) + ' at the bays or waiting');
     setText('ls-singles', 'x' + S.singles + ' single-rider');
     setText('ls-doubles', 'x' + S.doubles + ' double-rider');
     setText('ls-rides', Math.floor(S.rides) + ' / hr max');

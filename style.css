@@ -272,3 +272,31 @@ header .brand .mark{background:transparent!important;border:1.3px solid #fff!imp
 .is-editing .live-stats,.is-measuring .live-stats,.intro-on .live-stats{display:none}
 .ls-group button#edit.active{opacity:1;background:rgba(255,255,255,.9);color:#1d1b28}
 @media(max-width:760px){.live-stats{right:8px;top:120px;width:150px}.live-stats b{font-size:20px}.live-stats ul{font-size:11px}}
+
+/* Live stats, styled like the Eye-level numbers: centred on the right, big light figures, thin rules. */
+.live-stats{top:50%;bottom:auto;right:44px;width:230px;max-height:none;overflow:visible;transform:translateY(-50%);color:#fff;text-shadow:0 1px 14px rgba(0,0,0,.28)}
+.live-stats>div{padding:16px 0 18px;border-bottom:1px solid rgba(255,255,255,.55)}
+.live-stats>div:last-child{border-bottom:0}
+.live-stats b{display:block;font:200 clamp(30px,2.5vw,42px)/1.05 'Manrope',sans-serif;letter-spacing:-.5px}
+.live-stats .ls-k{display:block;font:300 14px 'Manrope',sans-serif;letter-spacing:0;text-transform:none;opacity:.92;margin:4px 0 0}
+.live-stats ul{margin:8px 0 0;font:300 12px/1.6 'Manrope',sans-serif;opacity:.72}
+.live-stats li::before{content:none}
+@media(max-height:820px){.live-stats>div{padding:10px 0 12px}.live-stats b{font-size:28px}.live-stats ul{font-size:11px;line-height:1.45}}
+@media(max-width:760px){.live-stats{right:8px;width:160px}.live-stats b{font-size:22px}.live-stats .ls-k{font-size:12px}}
+
+.reset-pair{display:inline-flex;gap:14px;align-items:center}
+
+/* Guest hover card: live status for the person under the pointer */
+.guest-card{position:fixed;z-index:60;pointer-events:none;width:210px;padding:12px 14px 11px;border-radius:14px;background:rgba(24,22,32,.72);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.25);color:#fff;font:12px/1.35 Manrope,system-ui,sans-serif}
+.guest-card[hidden]{display:none}
+.gc-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.gc-head b{font-weight:600;font-size:13px}.gc-head span{opacity:.6;font-size:10.5px}
+.gc-status{margin:6px 0 8px;font-size:15px;font-weight:300;letter-spacing:.01em}
+.gc-row{display:flex;justify-content:space-between;opacity:.85;margin-top:3px}.gc-row b{font-weight:600;font-variant-numeric:tabular-nums}.gc-foot{opacity:.6;font-size:11px}
+.gc-bar{position:relative;display:flex;gap:2px;height:5px;margin:8px 0 4px}.gc-bar i{display:block;height:100%;border-radius:3px;background:rgba(255,255,255,.28)}.gc-bar i:nth-child(2){background:rgba(143,192,220,.75)}.gc-bar em{position:absolute;top:-3px;width:2px;height:11px;margin-left:-1px;border-radius:1px;background:#fff;box-shadow:0 0 6px rgba(255,255,255,.8)}
+
+.ed-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 2px 14px;font:500 11px Manrope,sans-serif;opacity:.95}
+.ed-actions span{opacity:.65}
+.ed-actions button{border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.14);color:inherit;font:600 11px Manrope,sans-serif;cursor:pointer}
+.ed-actions button:hover{background:rgba(255,255,255,.3)}
+
+.ed-actions button.armed{background:#fff;color:#b3402a;border-color:#fff}
