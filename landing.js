@@ -68,6 +68,9 @@
     setText('ls-ride', f(S.ride) + ' experience');
     setText('ls-loadout', f(S.loadOut) + ' load-out');
     setText('ls-fleet', 'x' + S.fleet + ' balloon' + (S.fleet === 1 ? '' : 's'));
+    const inBays = Math.min(S.fleet, S.bays);
+    setText('ls-flight', 'x' + (S.fleet - inBays) + ' in flight at once');
+    setText('ls-boarding', 'x' + inBays + ' in the boarding bay' + (inBays === 1 ? '' : 's'));
     setText('ls-singles', 'x' + S.singles + ' single-rider');
     setText('ls-doubles', 'x' + S.doubles + ' double-rider');
     setText('ls-rides', Math.floor(S.rides) + ' / hr max');
