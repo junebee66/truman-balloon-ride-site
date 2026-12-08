@@ -1,6 +1,7 @@
 // Record mode: the 3D view fills the window with every bit of UI hidden, for screen recordings and
 // GIFs. A small panel (H hides it, Esc leaves) has section cuts that slice the building from each
-// side, plus a button that levels the camera.
+// side, a button that levels the camera, and a GIF recorder.
+import {GIFEncoder, quantize, applyPalette} from './vendor/gifenc.js';
 const SIDES = [
   ['px', '+X side', 'Cut in from the +X façade'],
   ['nx', '−X side', 'Cut in from the −X façade'],
@@ -20,6 +21,10 @@ export function createRecordMode({T, renderer, scene, getCamera, orbit, getModel
 <p class="rec-hint">All UI is hidden. Press <kbd>H</kbd> to hide this panel while you record, <kbd>Esc</kbd> to leave.</p>
 <div class="rec-sec"><div class="rec-sub">Section cut <button type="button" class="text-button" id="rec-reset">Reset</button></div>
 ${SIDES.map(([k, label, title]) => `<label class="rec-row" title="${title}"><span>${label}</span><input type="range" id="rec-${k}" min="0" max="100" step="0.5" value="0"><output id="rec-${k}-v">off</output></label>`).join('')}</div>
+<div class="rec-sec"><div class="rec-sub">GIF</div>
+<div class="rec-gif"><label>Length <select id="rec-len"><option value="3">3 s</option><option value="6" selected>6 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label><label>Width <select id="rec-w"><option value="960">960 px</option><option value="1280">1280 px</option><option value="1920" selected>1920 px</option></select></label></div>
+<button type="button" class="rec-go" id="rec-gif" title="Record the 3D view (16:9, no UI) and download it as a GIF">● Record GIF</button>
+<p class="rec-hint" id="rec-gif-state">12 fps, 16:9, view only (this panel is never in the GIF). Uses the sim speed you set.</p></div>
 <div class="rec-actions"><button type="button" id="rec-level" title="Make the camera look straight ahead, not up or down">⟷ Level camera</button><button type="button" id="rec-hide" title="Hide this panel (H)">Hide panel</button></div>`;
   document.body.append(panel);
   const $ = id => panel.querySelector('#' + id);
@@ -84,9 +89,65 @@ ${SIDES.map(([k, label, title]) => `<label class="rec-row" title="${title}"><spa
     cam.lookAt(t); orbit.update(); onChange?.();
   }
 
+  // ---- GIF recorder ----
+  // While recording, the app's frame clock is frozen: each GIF frame steps time by exactly 5 × 1/60 s,
+  // renders, and is captured and encoded before time moves on. So the GIF plays smoothly at 12 fps
+  // however slow encoding is. Afterwards the clock resumes where it stopped (no jump in the sim).
+  const FPS = 12, STEP = 1000 / 60, STEPS = 60 / FPS, MAX_BYTES = 49e6;
+  const realNow = performance.now.bind(performance), realRAF = requestAnimationFrame.bind(window), realCAF = cancelAnimationFrame.bind(window);
+  let offset = 0, frozen = null, qid = 0, installed = false, recording = false, cancel = false;
+  function installClock() {
+    if (installed) return; installed = true;
+    performance.now = () => frozen ? frozen.vt : realNow() - offset;
+    window.requestAnimationFrame = cb => { if (frozen) { frozen.q.push([++qid, cb]); return -qid; } return realRAF(t => cb(frozen ? frozen.vt : t - offset)); };
+    window.cancelAnimationFrame = id => { if (id < 0) { if (frozen) frozen.q = frozen.q.filter(e => e[0] !== -id); } else realCAF(id); };
+  }
+  function step() { frozen.vt += STEP; const run = frozen.q; frozen.q = []; for (const [, cb] of run) { try { cb(frozen.vt); } catch (e) { console.error(e); } } }
+  function thaw() { if (!frozen) return; offset = realNow() - frozen.vt; const q = frozen.q; frozen = null; for (const [, cb] of q) realRAF(t => cb(t - offset)); }
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const state = t => { $('rec-gif-state').textContent = t; };
+
+  async function recordGif() {
+    if (recording) { cancel = true; return; }
+    const seconds = +$('rec-len').value, want = +$('rec-w').value, frames = seconds * FPS;
+    recording = true; cancel = false; panel.classList.add('is-recording');
+    $('rec-gif').textContent = '■ Stop'; for (const el of panel.querySelectorAll('select,input,#rec-level,#rec-exit,#rec-reset')) el.disabled = true;
+    installClock();
+    frozen = {vt: realNow() - offset, q: []};
+    await new Promise(r => setTimeout(r, 60)); // let a frame already in flight land in the queue
+    const src = renderer.domElement, cw = src.width, ch = src.height;
+    const sw = Math.min(cw, Math.round(ch * 16 / 9)), sh = Math.round(sw * 9 / 16), sx = (cw - sw) / 2, sy = (ch - sh) / 2;
+    const W = Math.min(want, sw) & ~1, H = Math.round(W * 9 / 16);
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    const ctx = out.getContext('2d', {willReadFrequently: true});
+    const gif = GIFEncoder(); let n = 0, note = '';
+    try {
+      for (; n < frames && !cancel; n++) {
+        for (let k = 0; k < STEPS; k++) step();
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, W, H); // same task as the render, so the frame is still there
+        const rgba = ctx.getImageData(0, 0, W, H).data;
+        const palette = quantize(rgba, 256, {format: 'rgb565'});
+        gif.writeFrame(applyPalette(rgba, palette, 'rgb565'), W, H, {palette, delay: Math.round(1000 / FPS)});
+        if (gif.bytesView().byteLength > MAX_BYTES) { n++; note = ' (stopped early to stay under 50 MB)'; break; }
+        state(`Recording ${W}×${H}: frame ${n + 1} of ${frames}…`);
+        await tick();
+      }
+    } finally { thaw(); }
+    if (n) {
+      gif.finish();
+      const bytes = gif.bytes(), blob = new Blob([bytes], {type: 'image/gif'}), url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `truman-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.gif`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      state(`Saved ${a.download}: ${(n / FPS).toFixed(1)} s, ${W}×${H}, ${(bytes.length / 1e6).toFixed(1)} MB${note}`);
+    } else state('Recording cancelled.');
+    recording = false; panel.classList.remove('is-recording');
+    $('rec-gif').textContent = '● Record GIF'; for (const el of panel.querySelectorAll('select,input,#rec-level,#rec-exit,#rec-reset')) el.disabled = false;
+  }
+  $('rec-gif').onclick = recordGif;
+
   function onKey(e) {
     if (!active || e.target.closest?.('input,select,textarea')) return;
-    if (e.key === 'Escape') { setActive(false); e.preventDefault(); }
+    if (e.key === 'Escape') { if (recording) cancel = true; else setActive(false); e.preventDefault(); }
     else if (e.key === 'h' || e.key === 'H') { panel.hidden = !panel.hidden; e.preventDefault(); }
   }
   addEventListener('keydown', onKey);
