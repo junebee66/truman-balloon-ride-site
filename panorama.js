@@ -114,6 +114,10 @@ export function createPanorama(T, sunDir, moodName = 'golden') {
   const geo = new T.SphereGeometry(700, 128, 32, 0, Math.PI * 2, Math.PI / 2 - LAT, LAT * 2);
   const mat = new T.MeshBasicMaterial({ map: tex, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false });
   const mesh = new T.Mesh(geo, mat); mesh.name = 'City panorama (illustrative)'; mesh.renderOrder = -1; mesh.raycast = () => {};
+  // close the bottom of the panorama so the background colour never shows below the city
+  const capCol = M.ground[M.ground.length - 1][1];
+  const cap = new T.Mesh(new T.SphereGeometry(699, 64, 12, 0, Math.PI * 2, Math.PI / 2 + LAT - .01, Math.PI / 2 - LAT + .01), new T.MeshBasicMaterial({ color: new T.Color(capCol).convertSRGBToLinear(), side: T.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+  cap.renderOrder = -1; cap.raycast = () => {}; mesh.add(cap);
   mesh.userData.bg = M.bg; mesh.userData.mood = moodName;
   return mesh;
 }
