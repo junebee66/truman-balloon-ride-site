@@ -261,3 +261,14 @@ header .brand .mark{background:transparent!important;border:1.3px solid #fff!imp
 .editor .ed-pane[hidden]{display:none}
 #editor .controls{position:static;inset:auto;width:auto;max-height:none;overflow:visible;padding:0;margin:0;background:none;border:0;box-shadow:none;visibility:visible;opacity:1;backdrop-filter:none;-webkit-backdrop-filter:none;display:block}
 .editor:has(#editor-sim:not([hidden])){width:340px}
+
+/* Live stats: every view except Edit and Measure. */
+.live-stats{position:absolute;right:36px;top:136px;width:200px;z-index:4;pointer-events:none;max-height:calc(100% - 300px);overflow:hidden}
+.live-stats>div{padding:12px 0 14px}
+.live-stats b{font:200 clamp(24px,2.1vw,34px)/1.1 'Manrope',sans-serif}
+.live-stats .ls-k{display:block;font:500 10px 'Manrope',sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.8;margin-bottom:4px}
+.live-stats ul{list-style:none;margin:6px 0 0;padding:0;font:300 12.5px/1.55 'Manrope',sans-serif;opacity:.92}
+.live-stats li::before{content:'·';margin-right:6px;opacity:.7}
+.is-editing .live-stats,.is-measuring .live-stats,.intro-on .live-stats{display:none}
+.ls-group button#edit.active{opacity:1;background:rgba(255,255,255,.9);color:#1d1b28}
+@media(max-width:760px){.live-stats{right:8px;top:120px;width:150px}.live-stats b{font-size:20px}.live-stats ul{font-size:11px}}

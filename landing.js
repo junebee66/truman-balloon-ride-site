@@ -41,7 +41,7 @@
   const stageBar = $('stage-timeline');
   const barOn = p => p === 'l' ? !landing.hidden : !!stageBar && !stageBar.hidden && landing.hidden;
   function update() {
-    const ht = $('ho-thru'); if (ht) { ht.textContent = $('throughput')?.textContent?.trim() || '—'; $('ho-dur').textContent = $('duration')?.textContent?.trim() || '—'; $('ho-fleet').textContent = document.querySelector('#main-controls input[type=number]')?.value || '—'; }
+    liveStats();
     for (const p of ['l', 's']) if ($(p + '-time') && barOn(p)) updateBar(p);
   }
   function updateBar(p) {
@@ -56,6 +56,25 @@
     const ts = $('timescale'); if (ts) $(p + '-speed').textContent = ts.value + '×';
     const paused = /play/i.test($('play')?.textContent || ''), btn = $(p + '-play');
     if (btn.dataset.state !== String(paused)) { btn.innerHTML = paused ? PLAY : PAUSE; btn.dataset.state = String(paused); }
+  }
+  // Live ride numbers shown over every view except Edit.
+  const cad = n => '$' + Math.round(n).toLocaleString('en-CA') + ' CAD';
+  const setText = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
+  function liveStats() {
+    const S = window.__trumanStats?.(); if (!S) return;
+    const f = S.fmt;
+    setText('ls-total', f(S.total));
+    setText('ls-loadin', f(S.loadIn) + ' load-in');
+    setText('ls-ride', f(S.ride) + ' experience');
+    setText('ls-loadout', f(S.loadOut) + ' load-out');
+    setText('ls-fleet', 'x' + S.fleet + ' balloon' + (S.fleet === 1 ? '' : 's'));
+    setText('ls-singles', 'x' + S.singles + ' single-rider');
+    setText('ls-doubles', 'x' + S.doubles + ' double-rider');
+    setText('ls-rides', Math.floor(S.rides) + ' / hr max');
+    setText('ls-people', Math.floor(S.people) + ' people per hour max');
+    setText('ls-revenue', cad(S.revenue));
+    setText('ls-riders', S.riders.toLocaleString('en-CA') + ' riders so far');
+    setText('ls-price', cad(S.price) + ' per ticket');
   }
   const clockText = s => { const h = Math.floor(s / 3600) % 24, m = Math.floor(s % 3600 / 60); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
   const histKey = {};
