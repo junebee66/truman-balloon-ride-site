@@ -27,7 +27,7 @@ export function loadRealPeople(T) {
         const gltf = await new Promise((res, rej) => loader.parse(text, './people/', res, rej));
         gltf.scene.traverse(o => {
           if (o.isMesh) {
-            o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+            o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
             for (const m of [o.material].flat()) { if (!m) continue; m.envMapIntensity = .55; if (m.name?.includes('opacity')) { m.transparent = true; m.depthWrite = false; m.alphaTest = .35; } }
           }
         });
@@ -103,7 +103,7 @@ function buildMannequin(g) {
   const armR = new T.Group(); armR.position.set(unit * .17, unit * .76, 0);
   for (const arm of [armL, armR]) { const limb = new T.Mesh(new T.SphereGeometry(unit * .042, 8, 8), shadeMat); limb.scale.set(1, 2.45, 1); limb.position.y = -unit * .11; arm.add(limb); rig.add(arm); }
   Object.assign(g.userData, { rb: false, rig, legL, legR, armL, armR, head, body, unit });
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
 }
 
 /* ---------- skeleton posing helpers (same approach as the check-in simulator) ---------- */
