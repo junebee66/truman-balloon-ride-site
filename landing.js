@@ -49,7 +49,8 @@
     if (D) {
       const hours = D.hours(), t = D.get(), f = Math.min(1, t / (hours * 3600)), demand = D.demand(), h = Math.min(hours - 1, Math.floor(t / 3600));
       drawHist(D, p);
-      $(p + '-time').innerHTML = `${clockText(D.openAt() * 3600 + t)}<small>${demand.length ? Math.round(demand[h % demand.length]) + ' arriving / hr' : ''}</small>`;
+      const S = window.__trumanStats?.(), line = S ? ` · ${S.waiting} in line` : '';
+      $(p + '-time').innerHTML = `${clockText(D.openAt() * 3600 + t)}<small>${demand.length ? Math.round(demand[h % demand.length]) + ' arriving / hr' + line : ''}</small>`;
       $(p + '-fill').style.width = (f * 100) + '%'; $(p + '-knob').style.left = (f * 100) + '%';
       $(p + '-hist').querySelectorAll('em').forEach((e, i) => e.classList.toggle('on', i <= h));
     }
@@ -89,7 +90,7 @@
   function drawHist(D, p) {
     const demand = D.demand(), hours = D.hours(), key = demand.join() + '|' + hours + '|' + D.openAt(); if (key === histKey[p]) return; histKey[p] = key;
     const max = Math.max(1, ...demand);
-    $(p + '-hist').innerHTML = Array.from({ length: hours }, (_, i) => `<em style="height:${Math.max(6, (demand[i % demand.length] || 0) / max * 100)}%" title="${clockText((D.openAt() + i) * 3600)}: ${demand[i % demand.length] || 0} guests"></em>`).join('');
+    $(p + '-hist').innerHTML = Array.from({ length: hours }, (_, i) => `<em data-hour="${i}" style="height:${Math.max(6, (demand[i % demand.length] || 0) / max * 100)}%" title="${clockText((D.openAt() + i) * 3600)}: ${demand[i % demand.length] || 0} guests arriving. Click to change"></em>`).join('');
     $(p + '-hours').innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${clockText((D.openAt() + f * hours) * 3600).replace(':00', '')}</span>`).join('');
   }
   // Drag along the bar to scrub through the operating day.
@@ -99,6 +100,41 @@
     track.addEventListener('pointerdown', e => { e.stopPropagation(); track.setPointerCapture(e.pointerId); seek(e); const move = ev => seek(ev), up = () => { track.removeEventListener('pointermove', move); track.removeEventListener('pointerup', up); }; track.addEventListener('pointermove', move); track.addEventListener('pointerup', up); });
     track.addEventListener('click', e => e.stopPropagation());
   })();
+  // Click an hour bar: jump to that hour and type how many guests arrive in it.
+  const pop = document.createElement('form');
+  pop.className = 'hour-pop'; pop.hidden = true;
+  pop.innerHTML = '<label><span id="hp-title"></span><input id="hp-input" type="number" min="0" max="5000" step="1" inputmode="numeric"> <em>guests</em></label><button type="submit">Set</button><button type="button" id="hp-cancel" aria-label="Cancel">×</button>';
+  document.body.appendChild(pop);
+  let popHour = -1;
+  const closePop = () => { pop.hidden = true; popHour = -1; };
+  function openPop(bar, h) {
+    const D = window.__trumanTime; if (!D) return;
+    popHour = h;
+    $('hp-title').textContent = `Arriving ${clockText((D.openAt() + h) * 3600).replace(':00', '')}–${clockText((D.openAt() + h + 1) * 3600).replace(':00', '')}`;
+    const demand = D.demand(); $('hp-input').value = Math.round(demand.length ? demand[h % demand.length] : 0);
+    pop.hidden = false;
+    const r = bar.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    pop.style.top = Math.max(8, r.top - pop.offsetHeight - 10) + 'px';
+    $('hp-input').focus(); $('hp-input').select();
+  }
+  pop.addEventListener('submit', e => {
+    e.preventDefault(); const D = window.__trumanTime, n = Number($('hp-input').value);
+    if (!D?.setDemand || popHour < 0 || !Number.isFinite(n) || n < 0) return;
+    D.setDemand(popHour, Math.min(5000, n)); closePop(); update();
+  });
+  $('hp-cancel').addEventListener('click', closePop);
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); e.stopPropagation(); });
+  for (const e of ['pointerdown', 'click']) pop.addEventListener(e, ev => ev.stopPropagation());
+  addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target)) closePop(); });
+  for (const p of ['l', 's']) $(p + '-hist')?.addEventListener('pointerdown', e => {
+    const bar = e.target.closest('em[data-hour]'); if (!bar) return;
+    e.stopPropagation(); e.preventDefault();
+    const D = window.__trumanTime, h = +bar.dataset.hour;
+    if (D) { D.set(h * 3600); update(); }
+    openPop(bar, h);
+  });
+
   setInterval(update, 250); update();
 
   for (const p of ['l', 's']) {
