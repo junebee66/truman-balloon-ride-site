@@ -312,3 +312,4 @@ header .brand .mark{background:transparent!important;border:1.3px solid #fff!imp
 .hour-pop input{width:76px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-variant-numeric:tabular-nums}
 .hour-pop button{padding:5px 12px;border-radius:8px;border:0;background:#fff;color:#1d1b28;font:600 13px 'Manrope',sans-serif;cursor:pointer}
 .hour-pop #hp-cancel{padding:2px 8px;background:transparent;color:#fff;font-size:16px;opacity:.75}
+.view-buttons #roamers-toggle[aria-pressed="true"]{background:rgba(255,255,255,.92)!important;color:#1d1b28!important}
