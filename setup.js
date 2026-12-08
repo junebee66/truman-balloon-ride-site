@@ -1,5 +1,5 @@
 import { DEFAULTS, routeMetrics, pointOnRoute } from './core.js';
-export const PROFILE = [[0,4.12],[35,9.55],[95,9.55],[100,4.12]];
+export const PROFILE = [[0,4.12],[35,9.55],[76,9.55],[100,4.12]];
 export const SETUP_DEFAULTS = {stationIndex:3,stationFloor:5,queueX:0,queueZ:0,queueAngle:0,heightEnabled:true,heightProfile:PROFILE,collisionLayer:true,scenery:true,fog:.003};
 export function profileHeight(profile,percent) {
   const p=Math.max(0,Math.min(100,percent));

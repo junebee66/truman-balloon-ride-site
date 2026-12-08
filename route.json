@@ -3,6 +3,28 @@
   "units": "Assumed metres (1 model unit = 1 m)",
   "points": [
     [
+      164.1213,
+      19.601966857910156,
+      -4.0594
+    ],
+    [
+      170.1213,
+      19.601966857910156,
+      -4.0594
+    ],
+    [
+      170.1213,
+      19.601966857910156,
+      -9.0594
+    ],
+    [
+      164.1213,
+      19.601966857910156,
+      -9.0594
+    ]
+  ],
+  "original_points": [
+    [
       164.68861389160156,
       19.601966857910156,
       -7.937037467956543
@@ -47,5 +69,6 @@
       19.601966857910156,
       -5.295125961303711
     ]
-  ]
+  ],
+  "note": "Redesigned ring (world x/z): station 14.5,2 -> 14.5,7 -> 20.5,7 -> 20.5,2 -> station. Opposite legs 5-6 m apart so five 2.6 m balloons can be in flight without meeting; bay 2 sits 3 m before the station on the south leg. original_points keeps the GLB line strip."
 }

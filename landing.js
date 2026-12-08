@@ -1,0 +1,95 @@
+// Landing screen: the live 3D sim in Eye level view, full-window, with minimal chrome over it.
+(() => {
+  const landing = document.getElementById('landing');
+  const $ = id => document.getElementById(id);
+  if (!landing) return;
+
+  // Boot screen: stays up until the building is ready and all realistic people have loaded,
+  // so the sim never opens on grey placeholders.
+  (function boot() {
+    const el = $('boot'); if (!el) return;
+    const t0 = performance.now();
+    const tick = () => {
+      const ready = !!window.__trumanReady, st = $('people-status')?.textContent || '';
+      const m = /(\d+)\s*\/\s*(\d+)/.exec(st), done = /loaded/i.test(st), failed = /fail/i.test(st);
+      const people = m ? +m[1] / +m[2] : 0;
+      const f = (ready ? .3 : Math.min(.25, (performance.now() - t0) / 12000)) + .7 * (done ? 1 : people);
+      $('boot-fill').style.width = Math.round(Math.min(1, f) * 100) + '%';
+      $('boot-text').textContent = !ready ? 'Loading the Truman Building…' : done ? 'Ready' : failed ? 'Realistic people unavailable — continuing' : `Loading realistic people… ${m ? m[1] + ' / ' + m[2] : ''}`;
+      if (ready && (done || failed || performance.now() - t0 > 60000)) {
+        setTimeout(() => { el.classList.add('done'); setTimeout(() => el.remove(), 700); }, 350);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  })();
+
+  // Put the sim into Eye level as soon as it is ready.
+  (function startHero(tries = 0) {
+    const b = document.querySelector('[data-view="hero"]');
+    if (b && window.__trumanReady) { if (!landing.hidden) b.click(); dispatchEvent(new Event('resize')); return; }
+    if (tries < 400) setTimeout(() => startHero(tries + 1), 100);
+  })();
+
+  const secs = t => { if (!t) return 0; const h = /(\d+)\s*h/.exec(t), m = /(\d+)\s*min/.exec(t), s = /(\d+)\s*sec/.exec(t); return (h ? +h[1] * 3600 : 0) + (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0); };
+  const mmss = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
+  const PLAY = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>';
+  const PAUSE = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor"/></svg>';
+
+  function update() {
+    const ht = $('ho-thru'); if (ht) { ht.textContent = $('throughput')?.textContent?.trim() || '—'; $('ho-dur').textContent = $('duration')?.textContent?.trim() || '—'; $('ho-fleet').textContent = document.querySelector('#main-controls input[type=number]')?.value || '—'; }
+    if (landing.hidden) return;
+    const D = window.__trumanTime;
+    if (D) {
+      const hours = D.hours(), t = D.get(), f = Math.min(1, t / (hours * 3600)), demand = D.demand(), h = Math.min(hours - 1, Math.floor(t / 3600));
+      drawHist(D);
+      $('l-time').innerHTML = `${clockText(D.openAt() * 3600 + t)}<small>${demand.length ? Math.round(demand[h % demand.length]) + ' arriving / hr' : ''}</small>`;
+      $('l-fill').style.width = (f * 100) + '%'; $('l-knob').style.left = (f * 100) + '%';
+      $('l-hist').querySelectorAll('em').forEach((e, i) => e.classList.toggle('on', i <= h));
+    }
+    const ts = $('timescale'); if (ts) $('l-speed').textContent = ts.value + '×';
+    const paused = /play/i.test($('play')?.textContent || '');
+    if ($('l-play').dataset.state !== String(paused)) { $('l-play').innerHTML = paused ? PLAY : PAUSE; $('l-play').dataset.state = String(paused); }
+  }
+  const clockText = s => { const h = Math.floor(s / 3600) % 24, m = Math.floor(s % 3600 / 60); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  let histKey = '';
+  function drawHist(D) {
+    const demand = D.demand(), hours = D.hours(), key = demand.join() + '|' + hours + '|' + D.openAt(); if (key === histKey) return; histKey = key;
+    const max = Math.max(1, ...demand);
+    $('l-hist').innerHTML = Array.from({ length: hours }, (_, i) => `<em style="height:${Math.max(6, (demand[i % demand.length] || 0) / max * 100)}%" title="${clockText((D.openAt() + i) * 3600)}: ${demand[i % demand.length] || 0} guests"></em>`).join('');
+    $('l-hours').innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${clockText((D.openAt() + f * hours) * 3600).replace(':00', '')}</span>`).join('');
+  }
+  // Drag along the bar to scrub through the operating day.
+  (function scrub() {
+    const track = $('l-track'); if (!track) return;
+    const seek = e => { const D = window.__trumanTime; if (!D) return; const r = track.getBoundingClientRect(); D.set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * D.hours() * 3600); update(); };
+    track.addEventListener('pointerdown', e => { e.stopPropagation(); track.setPointerCapture(e.pointerId); seek(e); const move = ev => seek(ev), up = () => { track.removeEventListener('pointermove', move); track.removeEventListener('pointerup', up); }; track.addEventListener('pointermove', move); track.addEventListener('pointerup', up); });
+    track.addEventListener('click', e => e.stopPropagation());
+  })();
+  setInterval(update, 250); update();
+
+  $('l-speed').addEventListener('click', () => {
+    const ts = $('timescale'); if (!ts) return;
+    const opts = [...ts.options].map(o => o.value), i = (opts.indexOf(ts.value) + 1) % opts.length;
+    ts.value = opts[i]; ts.dispatchEvent(new Event('change', { bubbles: true })); update();
+  });
+  // Play/pause stays on the landing.
+  $('l-play').addEventListener('click', e => { e.stopPropagation(); $('play')?.click(); update(); });
+
+  function enter(go) {
+    landing.classList.add('leaving');
+    setTimeout(() => { landing.hidden = true; landing.classList.remove('leaving'); document.body.classList.remove('landing-open'); dispatchEvent(new Event('resize')); }, 500);
+    const view = { overview: 'hero', plan: 'top', building: 'building' }[go];
+    if (view) document.querySelector(`[data-view="${view}"]`)?.click();
+    if (go === 'edit') { document.querySelector('[data-view="ride"]')?.click(); $('edit')?.click(); }
+    if (go === 'fullscreen') document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  landing.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b && b.dataset.go !== 'play') enter(b.dataset.go); });
+
+  // The logo in the sim header brings the landing back.
+  document.querySelector('header .brand')?.addEventListener('click', () => {
+    landing.hidden = false; document.body.classList.add('landing-open'); scrollTo(0, 0);
+    document.querySelector('[data-view="hero"]')?.click(); dispatchEvent(new Event('resize')); update();
+  });
+})();
