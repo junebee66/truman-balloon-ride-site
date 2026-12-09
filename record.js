@@ -1,6 +1,6 @@
 // Record mode: the 3D view fills the window with every bit of UI hidden, for screen recordings and
 // GIFs. A small panel (H hides it, Esc leaves) has section cuts that slice the building from each
-// side, a button that levels the camera, and a GIF recorder.
+// side, a white model look, a button that levels the camera, and a GIF recorder.
 import {GIFEncoder, quantize, applyPalette} from './vendor/gifenc.js';
 const SIDES = [
   ['px', '+X side', 'Cut in from the +X façade'],
@@ -10,7 +10,7 @@ const SIDES = [
   ['top', 'Top', 'Cut down from the roof'],
 ];
 
-export function createRecordMode({T, renderer, scene, getCamera, orbit, getModel, onChange}) {
+export function createRecordMode({T, renderer, scene, getCamera, orbit, getModel, getBloom, onChange}) {
   const planes = {px: new T.Plane(new T.Vector3(-1, 0, 0), 0), nx: new T.Plane(new T.Vector3(1, 0, 0), 0), pz: new T.Plane(new T.Vector3(0, 0, -1), 0), nz: new T.Plane(new T.Vector3(0, 0, 1), 0), top: new T.Plane(new T.Vector3(0, -1, 0), 0)};
   const depth = {px: 0, nx: 0, pz: 0, nz: 0, top: 0};
   let active = false, bounds = null, timer = 0;
@@ -19,6 +19,7 @@ export function createRecordMode({T, renderer, scene, getCamera, orbit, getModel
   panel.className = 'rec-panel glass'; panel.hidden = true;
   panel.innerHTML = `<div class="rec-head"><b><span class="rec-dot"></span>Record mode</b><button type="button" id="rec-exit" title="Leave record mode (Esc)">Exit</button></div>
 <p class="rec-hint">All UI is hidden. Press <kbd>H</kbd> to hide this panel while you record, <kbd>Esc</kbd> to leave.</p>
+<div class="rec-sec"><div class="rec-sub">Look</div><label class="rec-check" title="Matte white building, people and balloons on a plain background, in neutral light"><input type="checkbox" id="rec-white"> White model</label></div>
 <div class="rec-sec"><div class="rec-sub">Section cut <button type="button" class="text-button" id="rec-reset">Reset</button></div>
 ${SIDES.map(([k, label, title]) => `<label class="rec-row" title="${title}"><span>${label}</span><input type="range" id="rec-${k}" min="0" max="100" step="0.5" value="0"><output id="rec-${k}-v">off</output></label>`).join('')}</div>
 <div class="rec-sec"><div class="rec-sub">GIF</div>
@@ -66,6 +67,59 @@ ${SIDES.map(([k, label, title]) => `<label class="rec-row" title="${title}"><spa
     })(scene);
     onChange?.();
   }
+
+  // ---- White model ----
+  // Every mesh but the city backdrop gets a matte white copy of its material (glass stays faintly
+  // see-through), lights turn neutral white, and the sky becomes a plain off-white. Off restores it all.
+  let white = false, saved = null;
+  const swapped = new Map(), whiteOf = new Map();
+  function whiteCopy(m) {
+    let w = whiteOf.get(m); if (w) return w;
+    const glass = (m.transparent && m.opacity < .7) || m.transmission > 0;
+    w = new T.MeshStandardMaterial({color: 0xffffff, roughness: .9, metalness: 0, envMapIntensity: .35, side: m.side, transparent: glass, opacity: glass ? .12 : 1, depthWrite: !glass});
+    w.userData.whiteModel = true; whiteOf.set(m, w); return w;
+  }
+  const land = () => scene.getObjectByName('Illustrative outdoor landscape');
+  function whiteLook() {
+    const L = land();
+    (function walk(o) {
+      if (o === L) return;
+      for (const c of o.children) walk(c);
+      if (!o.isMesh || !o.material) return;
+      const cur = o.material, list = [cur].flat();
+      if (list.every(m => m.userData.whiteModel)) { for (const m of list) m.color.setHex(0xffffff); return; }
+      swapped.set(o, cur);
+      o.material = Array.isArray(cur) ? cur.map(whiteCopy) : whiteCopy(cur);
+    })(scene);
+    if (L) L.visible = false;
+    scene.background = saved.bgWhite; scene.fog = null;
+    for (const [l] of saved.lights) {
+      if (l.isPointLight || l.isSpotLight) { l.visible = false; continue; }
+      l.color.setHex(0xffffff);
+      if (l.isHemisphereLight) { l.groundColor.setHex(0xa9a9a7); l.intensity = 1.6; }
+      else l.intensity = l.castShadow ? 2.6 : .5;
+    }
+    scene.environment = null; renderer.toneMappingExposure = 1; // neutral: no sunset reflections
+    const b = getBloom?.(); if (b) b.enabled = false; // no glow halo on white surfaces
+  }
+  function setWhite(v) {
+    if (!!v === white) return; white = !!v; $('rec-white').checked = white;
+    if (white) {
+      const lights = []; scene.traverse(o => { if (o.isLight) lights.push([o, o.color.clone(), o.intensity, o.visible, o.groundColor?.clone()]); });
+      saved = {bg: scene.background, fog: scene.fog, land: land()?.visible, lights, bgWhite: new T.Color(0xf1f1ef), bloom: getBloom?.()?.enabled, env: scene.environment, exp: renderer.toneMappingExposure};
+      whiteLook();
+    } else {
+      for (const [o, m] of swapped) if ([o.material].flat().every(x => x.userData.whiteModel)) o.material = m;
+      swapped.clear();
+      scene.background = saved.bg; scene.fog = saved.fog; const L = land(); if (L) L.visible = saved.land ?? true;
+      for (const [l, c, i, vis, g] of saved.lights) { l.color.copy(c); l.intensity = i; l.visible = vis; if (g) l.groundColor.copy(g); }
+      const b = getBloom?.(); if (b) b.enabled = saved.bloom ?? true;
+      scene.environment = saved.env; renderer.toneMappingExposure = saved.exp;
+      saved = null;
+    }
+    apply();
+  }
+  $('rec-white').addEventListener('change', e => setWhite(e.target.checked));
 
   function sync() {
     for (const [k] of SIDES) {
@@ -157,10 +211,11 @@ ${SIDES.map(([k, label, title]) => `<label class="rec-row" title="${title}"><spa
     document.body.classList.toggle('rec-mode', active);
     panel.hidden = !active;
     document.getElementById('record-toggle')?.setAttribute('aria-pressed', String(active));
-    if (active) { bounds = measure(); place(); sync(); }
+    if (active) { bounds = measure(); place(); sync(); } else setWhite(false);
     apply();
     clearInterval(timer);
-    if (active) timer = setInterval(() => { if (used().length) apply(); }, 200);
+    // Keep the look on things the app adds or changes while you watch (new guests, swapped materials).
+    if (active) timer = setInterval(() => { if (white) whiteLook(); if (white || used().length) apply(); }, 200);
   }
 
   return {setActive, get active() { return active; }, level};
